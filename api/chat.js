@@ -16,6 +16,9 @@ import path from "node:path";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
+/** Резервные модели на случай 404 (снята) или 503 (перегрузка). */
+const MODEL_FALLBACKS = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-flash-latest"];
+
 const MAX_MESSAGES = 10;
 const MAX_MESSAGE_LENGTH = 1000;
 
@@ -40,12 +43,14 @@ async function readPrompt(fileName) {
  * Единая точка обращения к модели.
  * Чтобы сменить провайдера, перепишите только эту функцию.
  */
-async function callModel(system, messages) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
+function modelCandidates() {
+  return [MODEL].concat(MODEL_FALLBACKS).filter(function (name, index, list) {
+    return Boolean(name) && list.indexOf(name) === index;
+  });
+}
 
+/** Один запрос к конкретной модели. */
+async function requestModel(model, apiKey, system, messages) {
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((message) => ({
@@ -58,7 +63,7 @@ async function callModel(system, messages) {
     }
   };
 
-  const response = await fetch(`${ENDPOINT}/${MODEL}:generateContent`, {
+  const response = await fetch(`${ENDPOINT}/${model}:generateContent`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -88,9 +93,39 @@ async function callModel(system, messages) {
     .trim();
 
   if (!text) {
-    throw new Error("Model returned an empty response");
+    throw new Error("Model API error 502: empty response");
   }
   return text;
+}
+
+/**
+ * Единая точка обращения к модели: при 404/503 пробует резервные модели.
+ * Чтобы сменить провайдера, перепишите requestModel().
+ */
+async function callModel(system, messages) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+
+  let lastError = null;
+
+  for (const model of modelCandidates()) {
+    try {
+      return await requestModel(model, apiKey, system, messages);
+    } catch (error) {
+      lastError = error;
+      const match = String(error.message || "").match(/Model API error (\d{3})/);
+      const status = match ? Number(match[1]) : null;
+
+      if (status !== 404 && status !== 503) {
+        throw error;
+      }
+      console.warn(`chat: model ${model} unavailable (${status}), trying next`);
+    }
+  }
+
+  throw lastError || new Error("Model API error 503: no model available");
 }
 
 /** Понятное сообщение об ошибке модели (без раскрытия ключа). */

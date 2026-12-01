@@ -20,6 +20,12 @@ import path from "node:path";
  * ------------------------------------------------------- */
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+
+/**
+ * Резервные модели: если основная недоступна (404 — снята с поддержки,
+ * 503 — перегрузка), пробуем следующую. Порядок — от новой к стабильной.
+ */
+const MODEL_FALLBACKS = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-flash-latest"];
 const CRITERIA = [
   "problem_market",
   "uniqueness",
@@ -60,12 +66,14 @@ async function readPrompt(fileName) {
  * messages: [{ role: "user" | "assistant", content: string }]
  * Возвращает строку ответа модели.
  * ------------------------------------------------------- */
-async function callModel(system, messages) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
+function modelCandidates() {
+  return [MODEL].concat(MODEL_FALLBACKS).filter(function (name, index, list) {
+    return Boolean(name) && list.indexOf(name) === index;
+  });
+}
 
+/** Один запрос к конкретной модели. Бросает ошибку вида "Model API error NNN: ...". */
+async function requestModel(model, apiKey, system, messages) {
   const body = {
     systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((message) => ({
@@ -79,7 +87,7 @@ async function callModel(system, messages) {
     }
   };
 
-  const response = await fetch(`${ENDPOINT}/${MODEL}:generateContent`, {
+  const response = await fetch(`${ENDPOINT}/${model}:generateContent`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -110,9 +118,41 @@ async function callModel(system, messages) {
     .trim();
 
   if (!text) {
-    throw new Error("Model returned an empty response");
+    throw new Error("Model API error 502: empty response");
   }
   return text;
+}
+
+/**
+ * Единая точка обращения к модели.
+ * messages: [{ role: "user" | "assistant", content: string }]
+ * При 404/503 перебирает резервные модели, остальные ошибки пробрасывает сразу.
+ */
+async function callModel(system, messages) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not configured");
+  }
+
+  let lastError = null;
+
+  for (const model of modelCandidates()) {
+    try {
+      return await requestModel(model, apiKey, system, messages);
+    } catch (error) {
+      lastError = error;
+      const match = String(error.message || "").match(/Model API error (\d{3})/);
+      const status = match ? Number(match[1]) : null;
+
+      // Откатываемся только если модель снята (404) или перегружена (503)
+      if (status !== 404 && status !== 503) {
+        throw error;
+      }
+      console.warn(`evaluate: model ${model} unavailable (${status}), trying next`);
+    }
+  }
+
+  throw lastError || new Error("Model API error 503: no model available");
 }
 
 /**

@@ -193,6 +193,37 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 5. Если API недоступен (нет функции, 5xx, сеть) — подгружается случайный пример из
    `data/demo-results.json` и показывается плашка «Демо-режим».
 
+### Отказоустойчивость и смена модели
+
+Если Google отвечает `404` (модель снята с поддержки) или `503` (перегрузка),
+функция автоматически пробует резервные модели: `gemini-3.7-flash` → `gemini-3.6-flash` →
+`gemini-flash-latest`. Список задаётся константой `MODEL_FALLBACKS` в `api/evaluate.js` и `api/chat.js`.
+`GEMINI_MODEL` всегда имеет приоритет и ставится первым в цепочке.
+
+### Диагностика: /api/health
+
+```bash
+curl -s https://<project>.vercel.app/api/health | python3 -m json.tool
+```
+
+Эндпоинт ничего не генерирует (квота не тратится) и возвращает:
+
+```json
+{
+  "keyConfigured": true,
+  "modelFromEnv": null,
+  "model": "gemini-3.8-flash",
+  "keyValid": true,
+  "modelAvailable": true,
+  "flashModels": ["gemini-3.8-flash", "gemini-3.7-flash", "..."],
+  "modelsTotal": 49,
+  "error": null
+}
+```
+
+Если `keyValid: false` — ключ неверный; если `modelAvailable: false` — выберите модель
+из `flashModels` и задайте её в `GEMINI_MODEL`.
+
 ### Сменить провайдера модели
 
 В `api/evaluate.js` и `api/chat.js` есть одна функция `callModel(system, messages)`.
@@ -233,6 +264,7 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 | «На сервере не задан GEMINI_API_KEY» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy |
 | «Ключ GEMINI_API_KEY отклонён Google» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый в AI Studio |
 | «Превышена квота Gemini» | Исчерпан бесплатный лимит — подождите или подключите биллинг |
+| «Сбой на стороне Gemini (HTTP 503)» | Google перегружен; функция уже перебрала резервные модели. Повторите через минуту |
 | «Модель недоступна… GEMINI_MODEL» | В `GEMINI_MODEL` опечатка или модель не открыта для ключа; удалите переменную, чтобы взялось `gemini-3.8-flash` |
 | «Ошибка сервера (HTTP 500)» без деталей | Смотрите логи: Vercel → Project → Logs |
 | Пустая таблица аналитики | Открыли `index.html` через `file://` — нужен локальный сервер |
