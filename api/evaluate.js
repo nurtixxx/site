@@ -292,5 +292,14 @@ export default async function handler(req, res) {
         error: "Модель вернула ответ в неверном формате. Попробуйте ещё раз."
       });
     }
+
+    console.log("evaluate: ok via", modelResult.provider, modelResult.model);
+    return res.status(200).json(result);
+  } catch (error) {
+    console.error("evaluate: unexpected error", error);
+    return res.status(500).json({
+      valid: false,
+      error: "Внутренняя ошибка сервера. Попробуйте позже."
+    });
   }
 }
