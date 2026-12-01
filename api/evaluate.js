@@ -70,9 +70,11 @@ function modelErrorMessage(error) {
     return "Ключ API отклонён провайдером. Проверьте ключ и его права.";
   }
   if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
+    const provider = (error && error.provider) || "провайдера";
     return (
-      "Превышена квота провайдера. Подождите минуту или подключите другого провайдера: " +
-      "задайте AI_PROVIDER=groq и GROQ_API_KEY в переменных Vercel, затем Redeploy."
+      "Исчерпана квота " + provider + " — функция уже перебрала все доступные модели. " +
+      "Квота обычно обновляется в течение суток. Чтобы работать сразу, подключите другой API: " +
+      "AI_PROVIDER=groq и GROQ_API_KEY в переменных Vercel, затем Redeploy."
     );
   }
   if (status === 404 || /NOT_FOUND|no longer available/i.test(text)) {
