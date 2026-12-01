@@ -38,11 +38,18 @@
       log.scrollTop = log.scrollHeight;
     }
 
+    /** Убирает markdown-звёздочки: чат выводит обычный текст, без разметки. */
+    function plainText(text) {
+      return String(text)
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/__(.+?)__/g, "$1");
+    }
+
     /** Добавляет сообщение в ленту. kind: "bot" | "user" | "error". */
     function appendMessage(text, kind) {
       var bubble = document.createElement("div");
       bubble.className = "msg " + (kind === "user" ? "msg-user" : kind === "error" ? "msg-error" : "msg-bot");
-      bubble.textContent = text;
+      bubble.textContent = plainText(text);
       log.appendChild(bubble);
       scrollToBottom();
       return bubble;
