@@ -1,8 +1,10 @@
 # StartupEval — интеллектуальный сайт для оценки стартап-идей
 
 Учебный проект по дисциплине «ИКТ», Университет Нархоз, Школа цифровых технологий.
-Статический сайт на HTML/CSS/vanilla JS + две serverless-функции Vercel, которые обращаются
-к Google Gemini. Без фреймворков, сборщиков и базы данных.
+Статический сайт на HTML/CSS/vanilla JS + serverless-функции Vercel, которые обращаются
+к языковой модели. Провайдер выбирается переменными окружения: Google Gemini по умолчанию,
+либо любой OpenAI-совместимый API (Groq, OpenRouter, DeepSeek, Mistral, OpenAI).
+Без фреймворков, сборщиков и базы данных.
 
 **Страницы:** главная, оценка идеи, аналитика, ментор, о проекте.
 
@@ -31,8 +33,11 @@ site/
 │   ├── audio/            # bg.mp3 (пока пусто)
 │   └── video/            # pitch.mp4 (пока пусто)
 ├── api/
-│   ├── evaluate.js       # POST → Gemini → строгий JSON
-│   └── chat.js           # POST → Gemini → { reply }
+│   ├── evaluate.js       # POST → модель → строгий JSON
+│   ├── chat.js           # POST → модель → { reply }
+│   └── health.js         # GET  → диагностика ключа и моделей
+├── lib/
+│   └── ai.js             # callModel(): Gemini + OpenAI-совместимые API
 ├── prompts/
 │   ├── system-evaluate.txt
 │   └── system-mentor.txt
@@ -86,15 +91,16 @@ GEMINI_API_KEY=ваш_ключ
 GEMINI_MODEL=gemini-3.8-flash   # необязательно
 ```
 
-Или с любым OpenAI-совместимым API (пример — Groq):
+Или с любым OpenAI-совместимым API — достаточно двух строк:
 
 ```bash
-# .env — вариант с Groq/OpenRouter/DeepSeek/OpenAI
-AI_PROVIDER=openai
-OPENAI_API_KEY=ваш_ключ
-OPENAI_BASE_URL=https://api.groq.com/openai/v1
-OPENAI_MODEL=llama-3.3-70b-versatile
+# .env — вариант с Groq (бесплатный ключ: console.groq.com/keys)
+AI_PROVIDER=groq
+GROQ_API_KEY=ваш_ключ
 ```
+
+Необязательные переопределения: `OPENAI_MODEL`, `OPENAI_BASE_URL`,
+общий ключ `OPENAI_API_KEY`. Подробности — в разделе «Другой провайдер».
 
 ---
 
@@ -106,6 +112,23 @@ OPENAI_MODEL=llama-3.3-70b-versatile
 4. Не вставляйте ключ в HTML/JS и не коммитьте в git: он должен жить только в переменных окружения.
 
 Бесплатного лимита Gemini хватает для демонстрации проекта на защите.
+
+### Если квота Gemini закончилась (ошибка 429)
+
+Бесплатный лимит Gemini быстро расходуется и часто недоступен в Казахстане.
+Самый простой резерв — **Groq**: бесплатный ключ, без карты, ответы за секунду.
+
+1. Откройте [console.groq.com/keys](https://console.groq.com/keys) → **Create API Key**.
+2. Vercel → **Settings → Environment Variables** → добавьте:
+   - `AI_PROVIDER` = `groq`
+   - `GROQ_API_KEY` = ваш ключ
+3. **Deployments → ⋯ → Redeploy**.
+4. Проверьте: `https://<project>.vercel.app/api/health` → должно быть
+   `"provider": "groq"`, `"keyValid": true`.
+
+Код менять не нужно — `lib/ai.js` сам переключится. `GEMINI_*` можно оставить:
+при `AI_PROVIDER=groq` они игнорируются, и вернуться к Gemini можно, поменяв
+одну переменную обратно.
 
 ---
 
@@ -145,8 +168,9 @@ git ls-files | grep -i env
    Root Directory — корень репозитория (если проект в подпапке, укажите её).
 4. **Environment Variables** → добавьте один из наборов:
    - Gemini: `GEMINI_API_KEY` (+ `GEMINI_MODEL`, необязательно);
-   - OpenAI-совместимый API: `AI_PROVIDER=openai`, `OPENAI_API_KEY`,
-     `OPENAI_BASE_URL`, `OPENAI_MODEL` (см. раздел «Другой провайдер»).
+   - Groq: `AI_PROVIDER=groq`, `GROQ_API_KEY`;
+   - другой OpenAI-совместимый API: `AI_PROVIDER=openai|openrouter|deepseek|mistral`
+     и соответствующий ключ (см. раздел «Другой провайдер»).
 5. **Deploy**. Через минуту сайт будет на `https://<project>.vercel.app`.
 6. Любой `git push` в `main` автоматически запускает новый деплой.
 
@@ -225,56 +249,71 @@ curl -s https://<project>.vercel.app/api/health | python3 -m json.tool
 
 ```json
 {
+  "provider": "groq",
+  "label": "Groq",
+  "model": "llama-3.3-70b-versatile",
+  "keyVar": "GROQ_API_KEY",
+  "detectedProviders": ["gemini", "groq"],
   "keyConfigured": true,
-  "modelFromEnv": null,
-  "model": "gemini-3.8-flash",
   "keyValid": true,
   "modelAvailable": true,
-  "flashModels": ["gemini-3.8-flash", "gemini-3.7-flash", "..."],
-  "modelsTotal": 49,
+  "models": ["llama-3.3-70b-versatile", "..."],
+  "modelsTotal": 18,
   "error": null
 }
 ```
 
-Если `keyValid: false` — ключ неверный; если `modelAvailable: false` — выберите модель
-из `flashModels` и задайте её в `GEMINI_MODEL`.
+- `provider` — какой провайдер реально используется сейчас;
+- `detectedProviders` — для каких провайдеров в окружении есть ключи
+  (помогает понять, почему выбран не тот);
+- `keyValid: false` — ключ неверный;
+- `modelAvailable: false` — модели из настроек нет у провайдера, выберите из `models`.
 
 ### Другой провайдер (OpenAI-совместимый API)
 
 Модель вызывается через `lib/ai.js` → `callModel(system, messages, options)`.
-Провайдер выбирается переменными окружения, код менять не нужно:
+Провайдер и модель задаются переменными окружения, код менять не нужно:
 
-| Провайдер | `OPENAI_BASE_URL` | Пример `OPENAI_MODEL` | Особенности |
+| `AI_PROVIDER` | Переменная с ключом | Модель по умолчанию | Особенности |
 | --- | --- | --- | --- |
-| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | бесплатный лимит, очень быстро |
-| OpenRouter | `https://openrouter.ai/api/v1` | `meta-llama/llama-3.3-70b-instruct` | много моделей, часть бесплатно |
-| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | очень дешёвый |
-| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | эталонный, дороже |
-| Mistral | `https://api.mistral.ai/v1` | `mistral-small-latest` | есть бесплатный tier |
+| `gemini` (по умолчанию) | `GEMINI_API_KEY` | `gemini-3.8-flash` | бесплатный tier, но квота быстро кончается |
+| `groq` | `GROQ_API_KEY` | `llama-3.3-70b-versatile` | бесплатно, без карты, очень быстро |
+| `openrouter` | `OPENROUTER_API_KEY` | `meta-llama/llama-3.3-70b-instruct` | много моделей, есть `:free` |
+| `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` | очень дёшево, платно |
+| `mistral` | `MISTRAL_API_KEY` | `mistral-small-latest` | есть бесплатный tier |
+| `openai` | `OPENAI_API_KEY` | `gpt-4o-mini` | эталон, дороже |
 
-Полный набор переменных:
+Минимальная настройка — две переменные:
 
 ```bash
-AI_PROVIDER=openai
-OPENAI_API_KEY=...
-OPENAI_BASE_URL=https://api.groq.com/openai/v1
-OPENAI_MODEL=llama-3.3-70b-versatile
+AI_PROVIDER=groq
+GROQ_API_KEY=...
+```
+
+Переопределения (необязательно):
+
+```bash
+OPENAI_MODEL=llama-3.1-8b-instant        # другая модель у того же провайдера
+OPENAI_BASE_URL=https://api.groq.com/openai/v1   # свой шлюз или прокси
 ```
 
 Что важно знать:
 
+- `OPENAI_API_KEY` работает как общий ключ для любого профиля из таблицы;
 - для оценки (`/api/evaluate`) запрашивается JSON-режим (`response_format: json_object`);
   если провайдер его не поддерживает, функция автоматически повторяет запрос без него —
   промпт всё равно требует JSON, а `evaluate.js` убирает лишние обёртки;
 - для чата JSON не нужен;
-- `GEMINI_*` при `AI_PROVIDER=openai` игнорируются;
-- если задан только `OPENAI_API_KEY`, а `GEMINI_API_KEY` нет, провайдер определится сам;
+- при явном `AI_PROVIDER` остальные ключи игнорируются;
+- если `AI_PROVIDER` не задан: сначала берётся Gemini (при наличии ключа), иначе —
+  первый найденный ключ OpenAI-совместимого провайдера;
 - проверка конфигурации и списка моделей — `GET /api/health`.
 
 ### Сменить провайдера вручную
 
 Вся интеграция сосредоточена в `lib/ai.js`: `requestGemini()` и `requestOpenAI()`.
-Можно добавить свой провайдер, не трогая валидацию и промпты.
+Новый OpenAI-совместимый провайдер добавляется одной записью в `OPENAI_PRESETS`
+(адрес, модель, имя переменной с ключом) — валидация и промпты не меняются.
 
 ---
 
@@ -308,9 +347,9 @@ OPENAI_MODEL=llama-3.3-70b-versatile
 | --- | --- |
 | «Функция /api/evaluate не найдена (404)» | Сайт открыт на GitHub Pages (там нет серверных функций) или папка `api/` не попала в деплой |
 | «Деплой закрыт защитой Vercel (HTTP 401)» | Открыта preview-ссылка (`project-<hash>-user.vercel.app`) с включённой Deployment Protection. Используйте домен Production или отключите защиту |
-| «На сервере не задан GEMINI_API_KEY» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy |
-| «Ключ GEMINI_API_KEY отклонён Google» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый в AI Studio |
-| «Превышена квота Gemini» | Исчерпан бесплатный лимит — подождите или подключите биллинг |
+| «На сервере не задан ключ API» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy. Имя переменной указано в тексте ошибки |
+| «Ключ API отклонён провайдером» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый |
+| «Превышена квота провайдера» | Исчерпан бесплатный лимит. Быстрое решение: `AI_PROVIDER=groq` + `GROQ_API_KEY` → Redeploy |
 | «Все доступные модели перегружены (503)» | Провайдер перегружен; функция уже перебрала резервные модели. Повторите через минуту |
 | «Модель не ответила за отведённое время» | Таймаут 8 с на попытку; обычно сеть или перегрузка провайдера |
 | «Ключ API отклонён провайдером» | Неверный/удалённый ключ или нет прав на модель |
@@ -331,8 +370,10 @@ OPENAI_MODEL=llama-3.3-70b-versatile
 1. Откройте `https://<project>.vercel.app/api/evaluate` в браузере.
    Должно быть `{"valid":false,"error":"Метод не поддерживается. Используйте POST."}` (HTTP 405).
    Если 404 — функции нет в деплое, проверьте Root Directory и папку `api/`.
-2. `Vercel → Settings → Environment Variables`: `GEMINI_API_KEY` должна быть в **Production**
-   (или во всех окружениях), без кавычек и пробелов.
+2. `Vercel → Settings → Environment Variables`: ключ нужного провайдера должен быть
+   в **Production** (или во всех окружениях), без кавычек и пробелов.
 3. `Deployments → ⋯ → Redeploy` — переменные применяются только к новым деплоям.
-4. `Vercel → Logs` (или `vercel logs <url>`) — там видно точную ошибку Gemini.
+4. `Vercel → Logs` (или `vercel logs <url>`) — там видно точную ошибку провайдера.
+5. `GET /api/health` — покажет `provider`, `keyVar`, `keyValid`, `modelAvailable`
+   и какие ключи вообще обнаружены.
 

@@ -47,7 +47,7 @@ function modelErrorMessage(error) {
     return "Ключ API отклонён провайдером.";
   }
   if (status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(text)) {
-    return "Превышена квота провайдера. Попробуйте позже.";
+    return "Превышена квота провайдера. Подождите или переключитесь: AI_PROVIDER=groq + GROQ_API_KEY.";
   }
   if (status === 404 || /no longer available|NOT_FOUND/i.test(text)) {
     return "Модель недоступна. Выберите актуальную в GEMINI_MODEL или OPENAI_MODEL.";

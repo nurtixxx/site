@@ -12,7 +12,10 @@
  * Ключ не возвращается: только факт наличия и список моделей.
  */
 
-import { resolveProvider, aiConfig } from "../lib/ai.js";
+import { aiConfig, openAIKey } from "../lib/ai.js";
+
+/** Диагностика не должна висеть: 8 секунд на запрос списка моделей. */
+const TIMEOUT_MS = 8000;
 
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -25,7 +28,10 @@ export default async function handler(req, res) {
   const config = aiConfig();
   const result = {
     provider: config.provider,
+    label: config.label || null,
     model: config.model,
+    keyVar: config.keyVar || null,
+    detectedProviders: config.detected || [],
     keyConfigured: config.keyConfigured,
     keyValid: null,
     modelAvailable: null,
@@ -34,15 +40,12 @@ export default async function handler(req, res) {
   };
 
   if (!config.keyConfigured) {
-    result.error =
-      config.provider === "openai"
-        ? "OPENAI_API_KEY не задан в переменных окружения этого деплоя."
-        : "GEMINI_API_KEY не задан в переменных окружения этого деплоя.";
+    result.error = `${config.keyVar || "API_KEY"} не задан в переменных окружения этого деплоя.`;
     return res.status(200).json(result);
   }
 
   try {
-    if (config.provider === "openai") {
+    if (config.provider !== "gemini") {
       return res.status(200).json(await checkOpenAI(config, result));
     }
     return res.status(200).json(await checkGemini(config, result));
@@ -59,7 +62,8 @@ async function checkGemini(config, result) {
   const apiKey = process.env.GEMINI_API_KEY;
 
   const response = await fetch(`${GEMINI_ENDPOINT}?pageSize=200`, {
-    headers: { "x-goog-api-key": apiKey }
+    headers: { "x-goog-api-key": apiKey },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
   });
 
   if (!response.ok) {
@@ -93,11 +97,12 @@ async function checkGemini(config, result) {
  * OpenAI-совместимый API: GET /models (OpenAI, Groq, OpenRouter…)
  * ------------------------------------------------------- */
 async function checkOpenAI(config, result) {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = openAIKey(config.provider) || process.env.OPENAI_API_KEY;
   const baseUrl = String(config.baseUrl || "").replace(/\/+$/, "");
 
   const response = await fetch(`${baseUrl}/models`, {
-    headers: { Authorization: `Bearer ${apiKey}` }
+    headers: { Authorization: `Bearer ${apiKey}` },
+    signal: AbortSignal.timeout(TIMEOUT_MS)
   });
 
   if (!response.ok) {
@@ -115,7 +120,9 @@ async function checkOpenAI(config, result) {
 
   result.keyValid = true;
   result.modelsTotal = ids.length;
-  result.models = ids.slice(0, 40);
+  // OpenRouter отдаёт сотни моделей — показываем бесплатные, иначе первые 40
+  const free = ids.filter((id) => id.endsWith(":free"));
+  result.models = (free.length ? free : ids).slice(0, 40);
   result.modelAvailable = ids.length === 0 ? null : ids.includes(config.model);
   result.baseUrl = baseUrl;
 

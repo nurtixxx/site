@@ -59,13 +59,21 @@ function modelErrorMessage(error) {
   const model = (error && error.model) || "";
 
   if (/is not configured/.test(text)) {
-    return "На сервере не задан ключ API. Проверьте GEMINI_API_KEY (или OPENAI_API_KEY при AI_PROVIDER=openai).";
+    const keyName = (text.match(/([A-Z0-9_]+) is not configured/) || [])[1];
+    return (
+      "На сервере не задан ключ API" +
+      (keyName ? " (" + keyName + ")" : "") +
+      ". Добавьте его в переменных окружения Vercel и сделайте Redeploy."
+    );
   }
   if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
     return "Ключ API отклонён провайдером. Проверьте ключ и его права.";
   }
   if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
-    return "Превышена квота провайдера. Подождите минуту и повторите.";
+    return (
+      "Превышена квота провайдера. Подождите минуту или подключите другого провайдера: " +
+      "задайте AI_PROVIDER=groq и GROQ_API_KEY в переменных Vercel, затем Redeploy."
+    );
   }
   if (status === 404 || /NOT_FOUND|no longer available/i.test(text)) {
     return (
