@@ -90,7 +90,8 @@ function modelErrorMessage(error) {
     return "Все доступные модели перегружены (503). Повторите через минуту.";
   }
   if (status === 400) {
-    return "Провайдер отклонил запрос (400)" + (detail ? ": " + detail : "") + ".";
+    const tail = detail.replace(/[.\s]+$/, "");
+    return "Провайдер отклонил запрос (400)" + (tail ? ": " + tail : "") + ".";
   }
   return (
     "AI-сервис недоступен" +
