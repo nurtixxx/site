@@ -229,6 +229,17 @@
       if (!response.ok) {
         var serverMessage = data && typeof data.error === "string" ? data.error : "";
 
+        // 401/403 от Vercel — это не наша функция, а защита деплоя
+        if (response.status === 401 || response.status === 403) {
+          return {
+            kind: "invalid",
+            error:
+              "Деплой закрыт защитой Vercel (HTTP " + response.status + "). " +
+              "Откройте основной домен проекта (Production), а не preview-ссылку, " +
+              "или отключите Deployment Protection в настройках Vercel."
+          };
+        }
+
         // Ошибки ввода (400), лимиты (429) и прочие 4xx, кроме 404,
         // показываем как обычную ошибку формы, а не как демо-режим.
         if (response.status >= 400 && response.status < 500 && response.status !== 404) {

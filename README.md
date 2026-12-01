@@ -229,6 +229,7 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 | Текст баннера / симптом | Причина и решение |
 | --- | --- |
 | «Функция /api/evaluate не найдена (404)» | Сайт открыт на GitHub Pages (там нет серверных функций) или папка `api/` не попала в деплой |
+| «Деплой закрыт защитой Vercel (HTTP 401)» | Открыта preview-ссылка (`project-<hash>-user.vercel.app`) с включённой Deployment Protection. Используйте домен Production или отключите защиту |
 | «На сервере не задан GEMINI_API_KEY» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy |
 | «Ключ GEMINI_API_KEY отклонён Google» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый в AI Studio |
 | «Превышена квота Gemini» | Исчерпан бесплатный лимит — подождите или подключите биллинг |
@@ -241,6 +242,11 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 
 ### Быстрая диагностика на Vercel
 
+0. Проверяйте **Production-домен** (`https://<project>.vercel.app` из раздела Domains), а не
+   preview-ссылку вида `https://<project>-<hash>-<user>.vercel.app`: у preview по умолчанию
+   включена защита Vercel Authentication и запросы без логина получают `401 Protected deployment`.
+   Для тестов из терминала есть `vercel curl <url>` или заголовок `x-vercel-protection-bypass`
+   с секретом из Settings → Deployment Protection.
 1. Откройте `https://<project>.vercel.app/api/evaluate` в браузере.
    Должно быть `{"valid":false,"error":"Метод не поддерживается. Используйте POST."}` (HTTP 405).
    Если 404 — функции нет в деплое, проверьте Root Directory и папку `api/`.
