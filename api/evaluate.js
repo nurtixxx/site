@@ -4,28 +4,17 @@
  * Что делает:
  *  1) принимает POST с JSON {title, description, audience, monetization, region};
  *  2) проверяет длину описания (20–2000 символов), остальные поля обрезает до 300;
- *  3) вызывает модель через callModel(system, messages);
+ *  3) вызывает модель через callModel() из lib/ai.js (Gemini или OpenAI-совместимый API);
  *  4) чистит возможные ```json-обёртки, парсит JSON и валидирует структуру;
  *  5) всегда отвечает JSON: либо результатом оценки, либо {valid:false,error}.
  *
- * Ключ API читается только из process.env и никогда не попадает в клиент.
+ * Ключи API читаются только из process.env и никогда не попадают в клиент.
  */
 
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { callModel } from "../lib/ai.js";
 
-/* ---------------------------------------------------------
- * Конфигурация модели.
- * Чтобы сменить провайдера, достаточно переписать callModel().
- * ------------------------------------------------------- */
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-
-/**
- * Резервные модели: если основная недоступна (404 — снята с поддержки,
- * 503 — перегрузка), пробуем следующую. Порядок — от новой к стабильной.
- */
-const MODEL_FALLBACKS = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-flash-latest"];
 const CRITERIA = [
   "problem_market",
   "uniqueness",
@@ -50,9 +39,7 @@ problem_market, uniqueness, feasibility, monetization, scalability, risks (дл�
 Баллы — целые числа от 1 до 10. Пиши по-русски, кратко и критично.
 Если входные данные не являются описанием стартап-идеи, верни {"valid":false,"error":"..."}.`;
 
-/* ---------------------------------------------------------
- * Чтение промпта с диска (с запасным вариантом).
- * ------------------------------------------------------- */
+/** Чтение промпта с диска (с запасным вариантом в константе). */
 async function readPrompt(fileName) {
   try {
     return await readFile(path.join(process.cwd(), "prompts", fileName), "utf8");
@@ -61,138 +48,44 @@ async function readPrompt(fileName) {
   }
 }
 
-/* ---------------------------------------------------------
- * Единая точка обращения к модели.
- * messages: [{ role: "user" | "assistant", content: string }]
- * Возвращает строку ответа модели.
- * ------------------------------------------------------- */
-function modelCandidates() {
-  return [MODEL].concat(MODEL_FALLBACKS).filter(function (name, index, list) {
-    return Boolean(name) && list.indexOf(name) === index;
-  });
-}
-
-/** Один запрос к конкретной модели. Бросает ошибку вида "Model API error NNN: ...". */
-async function requestModel(model, apiKey, system, messages) {
-  const body = {
-    systemInstruction: { parts: [{ text: system }] },
-    contents: messages.map((message) => ({
-      role: message.role === "assistant" ? "model" : "user",
-      parts: [{ text: message.content }]
-    })),
-    generationConfig: {
-      temperature: 0.3,
-      responseMimeType: "application/json",
-      maxOutputTokens: 2048
-    }
-  };
-
-  const response = await fetch(`${ENDPOINT}/${model}:generateContent`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: JSON.stringify(body)
-  });
-
-  if (!response.ok) {
-    const raw = await response.text().catch(() => "");
-    let upstream = "";
-    try {
-      const parsed = JSON.parse(raw);
-      upstream = parsed?.error?.message || "";
-    } catch (parseError) {
-      upstream = raw;
-    }
-    // На всякий случай вырезаем ключ, если он вдруг окажется в тексте ошибки
-    upstream = upstream.split(apiKey).join("[ключ скрыт]").slice(0, 300);
-    throw new Error(`Model API error ${response.status}: ${upstream}`);
-  }
-
-  const data = await response.json();
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const text = parts
-    .map((part) => (typeof part.text === "string" ? part.text : ""))
-    .join("")
-    .trim();
-
-  if (!text) {
-    throw new Error("Model API error 502: empty response");
-  }
-  return text;
-}
-
-/**
- * Единая точка обращения к модели.
- * messages: [{ role: "user" | "assistant", content: string }]
- * При 404/503 перебирает резервные модели, остальные ошибки пробрасывает сразу.
- */
-async function callModel(system, messages) {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error("GEMINI_API_KEY is not configured");
-  }
-
-  let lastError = null;
-
-  for (const model of modelCandidates()) {
-    try {
-      return await requestModel(model, apiKey, system, messages);
-    } catch (error) {
-      lastError = error;
-      const match = String(error.message || "").match(/Model API error (\d{3})/);
-      const status = match ? Number(match[1]) : null;
-
-      // Откатываемся только если модель снята (404) или перегружена (503)
-      if (status !== 404 && status !== 503) {
-        throw error;
-      }
-      console.warn(`evaluate: model ${model} unavailable (${status}), trying next`);
-    }
-  }
-
-  throw lastError || new Error("Model API error 503: no model available");
-}
-
 /**
  * Превращает техническую ошибку модели в понятное человеку сообщение.
- * Секретов не раскрывает: текст ключа в ответ не попадает.
+ * Секретов не раскрывает: ключ вырезается в lib/ai.js.
  */
 function modelErrorMessage(error) {
+  const status = Number(error && error.status) || 0;
   const text = String((error && error.message) || "");
-  const statusMatch = text.match(/Model API error (\d{3})/);
-  const status = statusMatch ? Number(statusMatch[1]) : null;
-  const upstream = text.replace(/^Model API error \d{3}:\s*/, "").trim().slice(0, 200);
+  const detail = text.replace(/^Model API error \d+:\s*/, "").trim().slice(0, 200);
+  const model = (error && error.model) || "";
 
-  if (text.includes("GEMINI_API_KEY is not configured")) {
-    return "На сервере не задан GEMINI_API_KEY.";
+  if (/is not configured/.test(text)) {
+    return "На сервере не задан ключ API. Проверьте GEMINI_API_KEY (или OPENAI_API_KEY при AI_PROVIDER=openai).";
   }
   if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
-    return "Ключ GEMINI_API_KEY отклонён Google. Проверьте, что он активен и скопирован без пробелов.";
+    return "Ключ API отклонён провайдером. Проверьте ключ и его права.";
   }
   if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
-    return "Превышена квота Gemini. Подождите минуту и повторите.";
+    return "Превышена квота провайдера. Подождите минуту и повторите.";
   }
-  if (status === 404 || /NOT_FOUND|is not found|no longer available/i.test(text)) {
-    const found = Array.from(text.matchAll(/models\/([a-z0-9.\-]+)/gi)).map((m) => m[1]);
-    const suggestion = found.length > 1 ? found[found.length - 1] : null;
+  if (status === 404 || /NOT_FOUND|no longer available/i.test(text)) {
     return (
-      "Модель " + MODEL + " недоступна для этого ключа" +
-      (suggestion ? " (Google предлагает " + suggestion + ")" : "") +
-      ". Задайте актуальную модель в GEMINI_MODEL или откройте /api/health."
+      "Модель " + (model || "из настроек") + " недоступна. Выберите другую в GEMINI_MODEL " +
+      "или OPENAI_MODEL — список доступных смотрите на /api/health."
     );
   }
-  if (status === 400 || /INVALID_ARGUMENT/i.test(text)) {
-    return "Gemini отклонил запрос (400)" + (upstream ? ": " + upstream : "") + ".";
+  if (status === 504) {
+    return "Модель не ответила за отведённое время. Повторите запрос.";
   }
-  if (status && status >= 500) {
-    return "Сбой на стороне Gemini (HTTP " + status + "). Попробуйте позже.";
+  if (status === 503) {
+    return "Все доступные модели перегружены (503). Повторите через минуту.";
+  }
+  if (status === 400) {
+    return "Провайдер отклонил запрос (400)" + (detail ? ": " + detail : "") + ".";
   }
   return (
-    "AI-сервис временно недоступен" +
+    "AI-сервис недоступен" +
     (status ? " (HTTP " + status + ")" : "") +
-    (upstream ? ": " + upstream : "") +
+    (detail ? ": " + detail : "") +
     "."
   );
 }
@@ -351,12 +244,16 @@ export default async function handler(req, res) {
 
     const system = (await readPrompt("system-evaluate.txt")) || SYSTEM_PROMPT_FALLBACK;
 
-    let raw;
+    let modelResult;
     try {
-      raw = await callModel(system, [{ role: "user", content: userMessage }]);
+      modelResult = await callModel(system, [{ role: "user", content: userMessage }], {
+        json: true,
+        temperature: 0.3,
+        maxTokens: 2048
+      });
     } catch (modelError) {
       console.error("evaluate: model call failed", modelError.message);
-      const noKey = String(modelError.message || "").includes("GEMINI_API_KEY is not configured");
+      const noKey = /is not configured/.test(String(modelError.message || ""));
       return res.status(noKey ? 500 : 502).json({
         valid: false,
         code: noKey ? "NO_KEY" : "MODEL_ERROR",
@@ -366,9 +263,9 @@ export default async function handler(req, res) {
 
     let parsed;
     try {
-      parsed = JSON.parse(extractJson(raw));
+      parsed = JSON.parse(extractJson(modelResult.text));
     } catch (parseError) {
-      console.error("evaluate: invalid JSON from model");
+      console.error("evaluate: invalid JSON from model", modelResult.provider, modelResult.model);
       return res.status(502).json({
         valid: false,
         error: "Модель вернула ответ в неверном формате. Попробуйте переформулировать идею."
@@ -383,6 +280,7 @@ export default async function handler(req, res) {
       });
     }
 
+    console.log("evaluate: ok via", modelResult.provider, modelResult.model);
     return res.status(200).json(result);
   } catch (error) {
     console.error("evaluate: unexpected error", error);

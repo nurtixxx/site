@@ -81,9 +81,19 @@ vercel dev               # http://localhost:3000
 `vercel dev` поднимает и статику, и функции из `api/`. Ключ берётся из `.env` (файл в `.gitignore`):
 
 ```bash
-# .env
+# .env — вариант с Gemini
 GEMINI_API_KEY=ваш_ключ
 GEMINI_MODEL=gemini-3.8-flash   # необязательно
+```
+
+Или с любым OpenAI-совместимым API (пример — Groq):
+
+```bash
+# .env — вариант с Groq/OpenRouter/DeepSeek/OpenAI
+AI_PROVIDER=openai
+OPENAI_API_KEY=ваш_ключ
+OPENAI_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_MODEL=llama-3.3-70b-versatile
 ```
 
 ---
@@ -133,9 +143,10 @@ git ls-files | grep -i env
 2. **Add New → Project → Import Git Repository** → выберите репозиторий.
 3. Framework Preset: **Other**. Build Command и Output Directory оставьте пустыми,
    Root Directory — корень репозитория (если проект в подпапке, укажите её).
-4. **Environment Variables** → добавьте:
-   - `GEMINI_API_KEY` — ваш ключ;
-   - `GEMINI_MODEL` — `gemini-3.8-flash` (необязательно).
+4. **Environment Variables** → добавьте один из наборов:
+   - Gemini: `GEMINI_API_KEY` (+ `GEMINI_MODEL`, необязательно);
+   - OpenAI-совместимый API: `AI_PROVIDER=openai`, `OPENAI_API_KEY`,
+     `OPENAI_BASE_URL`, `OPENAI_MODEL` (см. раздел «Другой провайдер»).
 5. **Deploy**. Через минуту сайт будет на `https://<project>.vercel.app`.
 6. Любой `git push` в `main` автоматически запускает новый деплой.
 
@@ -195,10 +206,14 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 
 ### Отказоустойчивость и смена модели
 
-Если Google отвечает `404` (модель снята с поддержки) или `503` (перегрузка),
+Если провайдер отвечает `404` (модель снята с поддержки) или `503` (перегрузка),
 функция автоматически пробует резервные модели: `gemini-3.7-flash` → `gemini-3.6-flash` →
-`gemini-flash-latest`. Список задаётся константой `MODEL_FALLBACKS` в `api/evaluate.js` и `api/chat.js`.
+`gemini-flash-latest` (константа `GEMINI_FALLBACKS` в `lib/ai.js`).
 `GEMINI_MODEL` всегда имеет приоритет и ставится первым в цепочке.
+
+На одну попытку отводится 8 секунд, на всю цепочку — 18 секунд (`maxDuration: 30` в `vercel.json`).
+Это защищает от платформенного таймаута 504: если модели не ответили вовремя, клиент получит
+понятную ошибку, а не пустую страницу.
 
 ### Диагностика: /api/health
 
@@ -224,10 +239,42 @@ curl -s https://<project>.vercel.app/api/health | python3 -m json.tool
 Если `keyValid: false` — ключ неверный; если `modelAvailable: false` — выберите модель
 из `flashModels` и задайте её в `GEMINI_MODEL`.
 
-### Сменить провайдера модели
+### Другой провайдер (OpenAI-совместимый API)
 
-В `api/evaluate.js` и `api/chat.js` есть одна функция `callModel(system, messages)`.
-Замените в ней URL, заголовки и тело запроса — остальной код не изменится.
+Модель вызывается через `lib/ai.js` → `callModel(system, messages, options)`.
+Провайдер выбирается переменными окружения, код менять не нужно:
+
+| Провайдер | `OPENAI_BASE_URL` | Пример `OPENAI_MODEL` | Особенности |
+| --- | --- | --- | --- |
+| Groq | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` | бесплатный лимит, очень быстро |
+| OpenRouter | `https://openrouter.ai/api/v1` | `meta-llama/llama-3.3-70b-instruct` | много моделей, часть бесплатно |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` | очень дешёвый |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | эталонный, дороже |
+| Mistral | `https://api.mistral.ai/v1` | `mistral-small-latest` | есть бесплатный tier |
+
+Полный набор переменных:
+
+```bash
+AI_PROVIDER=openai
+OPENAI_API_KEY=...
+OPENAI_BASE_URL=https://api.groq.com/openai/v1
+OPENAI_MODEL=llama-3.3-70b-versatile
+```
+
+Что важно знать:
+
+- для оценки (`/api/evaluate`) запрашивается JSON-режим (`response_format: json_object`);
+  если провайдер его не поддерживает, функция автоматически повторяет запрос без него —
+  промпт всё равно требует JSON, а `evaluate.js` убирает лишние обёртки;
+- для чата JSON не нужен;
+- `GEMINI_*` при `AI_PROVIDER=openai` игнорируются;
+- если задан только `OPENAI_API_KEY`, а `GEMINI_API_KEY` нет, провайдер определится сам;
+- проверка конфигурации и списка моделей — `GET /api/health`.
+
+### Сменить провайдера вручную
+
+Вся интеграция сосредоточена в `lib/ai.js`: `requestGemini()` и `requestOpenAI()`.
+Можно добавить свой провайдер, не трогая валидацию и промпты.
 
 ---
 
@@ -264,7 +311,9 @@ curl -s https://<project>.vercel.app/api/health | python3 -m json.tool
 | «На сервере не задан GEMINI_API_KEY» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy |
 | «Ключ GEMINI_API_KEY отклонён Google» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый в AI Studio |
 | «Превышена квота Gemini» | Исчерпан бесплатный лимит — подождите или подключите биллинг |
-| «Сбой на стороне Gemini (HTTP 503)» | Google перегружен; функция уже перебрала резервные модели. Повторите через минуту |
+| «Все доступные модели перегружены (503)» | Провайдер перегружен; функция уже перебрала резервные модели. Повторите через минуту |
+| «Модель не ответила за отведённое время» | Таймаут 8 с на попытку; обычно сеть или перегрузка провайдера |
+| «Ключ API отклонён провайдером» | Неверный/удалённый ключ или нет прав на модель |
 | «Модель недоступна… GEMINI_MODEL» | В `GEMINI_MODEL` опечатка или модель не открыта для ключа; удалите переменную, чтобы взялось `gemini-3.8-flash` |
 | «Ошибка сервера (HTTP 500)» без деталей | Смотрите логи: Vercel → Project → Logs |
 | Пустая таблица аналитики | Открыли `index.html` через `file://` — нужен локальный сервер |
