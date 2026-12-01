@@ -255,49 +255,42 @@ export default async function handler(req, res) {
 
     const system = (await readPrompt("system-evaluate.txt")) || SYSTEM_PROMPT_FALLBACK;
 
-    let modelResult;
-    try {
-      modelResult = await callModel(system, [{ role: "user", content: userMessage }], {
-        json: true,
-        temperature: 0.3,
-        maxTokens: 2048
-      });
-    } catch (modelError) {
-      console.error("evaluate: model call failed", modelError.message);
-      const noKey = /is not configured/.test(String(modelError.message || ""));
-      return res.status(noKey ? 500 : 502).json({
-        valid: false,
-        code: noKey ? "NO_KEY" : "MODEL_ERROR",
-        error: modelErrorMessage(modelError)
-      });
+    let modelResult = null;
+    let result = null;
+
+    for (let attempt = 1; attempt <= 2 && !result; attempt += 1) {
+      try {
+        modelResult = await callModel(system, [{ role: "user", content: userMessage }], {
+          json: true,
+          temperature: attempt === 1 ? 0.3 : 0.1,
+          maxTokens: 4096
+        });
+      } catch (modelError) {
+        console.error("evaluate: model call failed", modelError.message);
+        const noKey = /is not configured/.test(String(modelError.message || ""));
+        return res.status(noKey ? 500 : 502).json({
+          valid: false,
+          code: noKey ? "NO_KEY" : "MODEL_ERROR",
+          error: modelErrorMessage(modelError)
+        });
+      }
+
+      try {
+        result = validateModelResult(JSON.parse(extractJson(modelResult.text)));
+      } catch (parseError) {
+        result = null;
+      }
+
+      if (!result) {
+        console.error("evaluate: bad model output, attempt", attempt, modelResult.provider, modelResult.model);
+      }
     }
 
-    let parsed;
-    try {
-      parsed = JSON.parse(extractJson(modelResult.text));
-    } catch (parseError) {
-      console.error("evaluate: invalid JSON from model", modelResult.provider, modelResult.model);
-      return res.status(502).json({
-        valid: false,
-        error: "Модель вернула ответ в неверном формате. Попробуйте переформулировать идею."
-      });
-    }
-
-    const result = validateModelResult(parsed);
     if (!result) {
       return res.status(502).json({
         valid: false,
-        error: "Модель вернула неполную оценку. Попробуйте ещё раз."
+        error: "Модель вернула ответ в неверном формате. Попробуйте ещё раз."
       });
     }
-
-    console.log("evaluate: ok via", modelResult.provider, modelResult.model);
-    return res.status(200).json(result);
-  } catch (error) {
-    console.error("evaluate: unexpected error", error);
-    return res.status(500).json({
-      valid: false,
-      error: "Внутренняя ошибка сервера. Попробуйте позже."
-    });
   }
 }
