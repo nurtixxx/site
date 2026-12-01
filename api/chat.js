@@ -68,8 +68,16 @@ async function callModel(system, messages) {
   });
 
   if (!response.ok) {
-    const details = await response.text().catch(() => "");
-    throw new Error(`Model API error ${response.status}: ${details.slice(0, 300)}`);
+    const raw = await response.text().catch(() => "");
+    let upstream = "";
+    try {
+      const parsed = JSON.parse(raw);
+      upstream = parsed?.error?.message || "";
+    } catch (parseError) {
+      upstream = raw;
+    }
+    upstream = upstream.split(apiKey).join("[ключ скрыт]").slice(0, 300);
+    throw new Error(`Model API error ${response.status}: ${upstream}`);
   }
 
   const data = await response.json();
@@ -88,17 +96,19 @@ async function callModel(system, messages) {
 /** Понятное сообщение об ошибке модели (без раскрытия ключа). */
 function modelErrorMessage(error) {
   const text = String((error && error.message) || "");
+  const statusMatch = text.match(/Model API error (\d{3})/);
+  const status = statusMatch ? Number(statusMatch[1]) : null;
 
   if (text.includes("GEMINI_API_KEY is not configured")) {
     return "На сервере не задан GEMINI_API_KEY.";
   }
-  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
+  if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID/i.test(text)) {
     return "Ключ GEMINI_API_KEY отклонён Google.";
   }
-  if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
+  if (status === 429 || /quota|RESOURCE_EXHAUSTED/i.test(text)) {
     return "Превышена квота Gemini. Попробуйте позже.";
   }
-  if (text.includes("404") || /NOT_FOUND|is not found|no longer available/i.test(text)) {
+  if (status === 404 || /no longer available|NOT_FOUND/i.test(text)) {
     return "Модель " + MODEL + " недоступна. Укажите актуальную в GEMINI_MODEL.";
   }
   return "AI-сервис временно недоступен. Попробуйте позже.";

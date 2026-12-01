@@ -89,8 +89,17 @@ async function callModel(system, messages) {
   });
 
   if (!response.ok) {
-    const details = await response.text().catch(() => "");
-    throw new Error(`Model API error ${response.status}: ${details.slice(0, 300)}`);
+    const raw = await response.text().catch(() => "");
+    let upstream = "";
+    try {
+      const parsed = JSON.parse(raw);
+      upstream = parsed?.error?.message || "";
+    } catch (parseError) {
+      upstream = raw;
+    }
+    // На всякий случай вырезаем ключ, если он вдруг окажется в тексте ошибки
+    upstream = upstream.split(apiKey).join("[ключ скрыт]").slice(0, 300);
+    throw new Error(`Model API error ${response.status}: ${upstream}`);
   }
 
   const data = await response.json();
@@ -112,26 +121,40 @@ async function callModel(system, messages) {
  */
 function modelErrorMessage(error) {
   const text = String((error && error.message) || "");
+  const statusMatch = text.match(/Model API error (\d{3})/);
+  const status = statusMatch ? Number(statusMatch[1]) : null;
+  const upstream = text.replace(/^Model API error \d{3}:\s*/, "").trim().slice(0, 200);
 
   if (text.includes("GEMINI_API_KEY is not configured")) {
     return "На сервере не задан GEMINI_API_KEY.";
   }
-  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
+  if (status === 401 || status === 403 || /API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
     return "Ключ GEMINI_API_KEY отклонён Google. Проверьте, что он активен и скопирован без пробелов.";
   }
-  if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
+  if (status === 429 || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
     return "Превышена квота Gemini. Подождите минуту и повторите.";
   }
-  if (text.includes("404") || /NOT_FOUND|is not found|no longer available/i.test(text)) {
+  if (status === 404 || /NOT_FOUND|is not found|no longer available/i.test(text)) {
+    const found = Array.from(text.matchAll(/models\/([a-z0-9.\-]+)/gi)).map((m) => m[1]);
+    const suggestion = found.length > 1 ? found[found.length - 1] : null;
     return (
-      "Модель " + MODEL + " недоступна для этого ключа (устарела или не включена). " +
-      "Укажите актуальную модель в переменной GEMINI_MODEL."
+      "Модель " + MODEL + " недоступна для этого ключа" +
+      (suggestion ? " (Google предлагает " + suggestion + ")" : "") +
+      ". Задайте актуальную модель в GEMINI_MODEL или откройте /api/health."
     );
   }
-  if (text.includes("400") || /INVALID_ARGUMENT/i.test(text)) {
-    return "Gemini отклонил запрос (400). Проверьте ключ и имя модели.";
+  if (status === 400 || /INVALID_ARGUMENT/i.test(text)) {
+    return "Gemini отклонил запрос (400)" + (upstream ? ": " + upstream : "") + ".";
   }
-  return "AI-сервис временно недоступен. Попробуйте ещё раз через минуту.";
+  if (status && status >= 500) {
+    return "Сбой на стороне Gemini (HTTP " + status + "). Попробуйте позже.";
+  }
+  return (
+    "AI-сервис временно недоступен" +
+    (status ? " (HTTP " + status + ")" : "") +
+    (upstream ? ": " + upstream : "") +
+    "."
+  );
 }
 
 /* ---------------------------------------------------------
