@@ -195,34 +195,102 @@
     }
 
     /* ---------- Запрос к серверу ---------- */
-    async function requestEvaluation(payload) {
-      var response = await fetch("/api/evaluate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
-      });
+    function makeApiError(kind, detail, status) {
+      var error = new Error(detail || kind);
+      error.apiKind = kind;
+      error.apiStatus = status || null;
+      error.apiDetail = detail || "";
+      return error;
+    }
 
-      if (!response.ok) {
-        throw new Error("server");
+    /** Пытаемся прочитать JSON-ответ, не падая на пустом теле. */
+    async function safeJson(response) {
+      try {
+        return await response.json();
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function requestEvaluation(payload) {
+      var response;
+      try {
+        response = await fetch("/api/evaluate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (networkError) {
+        throw makeApiError("network", "нет соединения с сервером", null);
       }
 
-      var data;
-      try {
-        data = await response.json();
-      } catch (e) {
-        throw new Error("server");
+      var data = await safeJson(response);
+
+      if (!response.ok) {
+        var serverMessage = data && typeof data.error === "string" ? data.error : "";
+
+        // Ошибки ввода (400), лимиты (429) и прочие 4xx, кроме 404,
+        // показываем как обычную ошибку формы, а не как демо-режим.
+        if (response.status >= 400 && response.status < 500 && response.status !== 404) {
+          return {
+            kind: "invalid",
+            error: serverMessage || "Сервер отклонил запрос (HTTP " + response.status + ")."
+          };
+        }
+
+        throw makeApiError("http", serverMessage, response.status);
+      }
+
+      if (!data) {
+        throw makeApiError("json", "сервер вернул не JSON", response.status);
       }
 
       // Сервер прислал понятную ошибку валидации — показываем её как есть
-      if (data && data.valid === false) {
+      if (data.valid === false) {
         return { kind: "invalid", error: data.error || "Не удалось обработать запрос." };
       }
 
       var normalized = normalizeResult(data);
       if (!normalized) {
-        throw new Error("server");
+        throw makeApiError("json", "ответ API не соответствует схеме", response.status);
       }
       return { kind: "ok", result: normalized };
+    }
+
+    /** Человеческое объяснение, почему сработал демо-режим. */
+    function describeApiFailure(error) {
+      var status = error && error.apiStatus;
+      var detail = (error && error.apiDetail) || "";
+
+      if (error && error.apiKind === "network") {
+        return "Нет связи с /api/evaluate: проверьте интернет или блокировку запросов.";
+      }
+      if (status === 404) {
+        return (
+          "Функция /api/evaluate не найдена (404). " +
+          "Так бывает на GitHub Pages (там нет серверных функций) " +
+          "или если папка api/ не попала в деплой."
+        );
+      }
+      if (status === 502 || status === 503 || status === 504) {
+        return (
+          "AI-сервис недоступен (HTTP " + status + ")" +
+          (detail ? ": " + detail : "") +
+          ". Обычно причина в ключе GEMINI_API_KEY, квоте или имени модели."
+        );
+      }
+      if (status >= 500) {
+        return "Ошибка сервера (HTTP " + status + ")" + (detail ? ": " + detail : "") + ".";
+      }
+      if (error && error.apiKind === "json") {
+        return "Сервер вернул ответ не по схеме (" + detail + "). Смотрите логи Vercel.";
+      }
+      return detail || "неизвестная ошибка запроса.";
+    }
+
+    function showDemoBanner(reason) {
+      demoBanner.textContent = "Демо-режим: показан сохранённый пример оценки. " + reason;
+      demoBanner.hidden = false;
     }
 
     /* ---------- Демо-режим ---------- */
@@ -445,9 +513,10 @@
         renderResult(outcome.result);
       } catch (error) {
         // Сервер недоступен или ответил ошибкой — показываем сохранённый пример
+        console.warn("[StartupEval] /api/evaluate недоступен:", error);
         try {
           var demo = await loadDemoResult();
-          demoBanner.hidden = false;
+          showDemoBanner(describeApiFailure(error));
           renderResult(demo);
         } catch (demoError) {
           showFormError(
@@ -469,7 +538,7 @@
       setBusy(true);
       try {
         var demo = await loadDemoResult();
-        demoBanner.hidden = false;
+        showDemoBanner("Это готовый пример для знакомства с интерфейсом.");
         renderResult(demo);
       } catch (error) {
         showFormError("Не удалось загрузить демо-пример (data/demo-results.json).");

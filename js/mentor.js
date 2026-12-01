@@ -129,6 +129,7 @@
         }
       } catch (error) {
         typing.remove();
+        console.warn("[StartupEval] /api/chat недоступен:", error);
         appendMessage(
           "Извините, не получилось связаться с ментором. Проверьте соединение и попробуйте ещё раз.",
           "error"

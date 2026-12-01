@@ -85,6 +85,25 @@ async function callModel(system, messages) {
   return text;
 }
 
+/** Понятное сообщение об ошибке модели (без раскрытия ключа). */
+function modelErrorMessage(error) {
+  const text = String((error && error.message) || "");
+
+  if (text.includes("GEMINI_API_KEY is not configured")) {
+    return "На сервере не задан GEMINI_API_KEY.";
+  }
+  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
+    return "Ключ GEMINI_API_KEY отклонён Google.";
+  }
+  if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
+    return "Превышена квота Gemini. Попробуйте позже.";
+  }
+  if (text.includes("404") || /NOT_FOUND|is not found/i.test(text)) {
+    return "Модель недоступна. Проверьте GEMINI_MODEL.";
+  }
+  return "AI-сервис временно недоступен. Попробуйте позже.";
+}
+
 /** Приводит историю к безопасному виду. */
 function sanitizeMessages(input) {
   if (!Array.isArray(input)) {
@@ -142,7 +161,11 @@ export default async function handler(req, res) {
       reply = await callModel(system, messages);
     } catch (modelError) {
       console.error("chat: model call failed", modelError.message);
-      return res.status(502).json({ error: "AI-сервис временно недоступен. Попробуйте позже." });
+      const noKey = String(modelError.message || "").includes("GEMINI_API_KEY is not configured");
+      return res.status(noKey ? 500 : 502).json({
+        code: noKey ? "NO_KEY" : "MODEL_ERROR",
+        error: modelErrorMessage(modelError)
+      });
     }
 
     return res.status(200).json({ reply: reply.slice(0, 4000) });

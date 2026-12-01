@@ -106,6 +106,31 @@ async function callModel(system, messages) {
   return text;
 }
 
+/**
+ * Превращает техническую ошибку модели в понятное человеку сообщение.
+ * Секретов не раскрывает: текст ключа в ответ не попадает.
+ */
+function modelErrorMessage(error) {
+  const text = String((error && error.message) || "");
+
+  if (text.includes("GEMINI_API_KEY is not configured")) {
+    return "На сервере не задан GEMINI_API_KEY.";
+  }
+  if (/API key not valid|API_KEY_INVALID|invalid api key/i.test(text)) {
+    return "Ключ GEMINI_API_KEY отклонён Google. Проверьте, что он активен и скопирован без пробелов.";
+  }
+  if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
+    return "Превышена квота Gemini. Подождите минуту и повторите.";
+  }
+  if (text.includes("404") || /NOT_FOUND|is not found/i.test(text)) {
+    return "Модель недоступна для этого ключа. Проверьте значение GEMINI_MODEL.";
+  }
+  if (text.includes("400") || /INVALID_ARGUMENT/i.test(text)) {
+    return "Gemini отклонил запрос (400). Проверьте ключ и имя модели.";
+  }
+  return "AI-сервис временно недоступен. Попробуйте ещё раз через минуту.";
+}
+
 /* ---------------------------------------------------------
  * Утилиты: обрезка строк и извлечение JSON.
  * ------------------------------------------------------- */
@@ -265,9 +290,11 @@ export default async function handler(req, res) {
       raw = await callModel(system, [{ role: "user", content: userMessage }]);
     } catch (modelError) {
       console.error("evaluate: model call failed", modelError.message);
-      return res.status(502).json({
+      const noKey = String(modelError.message || "").includes("GEMINI_API_KEY is not configured");
+      return res.status(noKey ? 500 : 502).json({
         valid: false,
-        error: "AI-сервис временно недоступен. Попробуйте ещё раз через минуту."
+        code: noKey ? "NO_KEY" : "MODEL_ERROR",
+        error: modelErrorMessage(modelError)
       });
     }
 
