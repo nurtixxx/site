@@ -83,7 +83,7 @@ vercel dev               # http://localhost:3000
 ```bash
 # .env
 GEMINI_API_KEY=ваш_ключ
-GEMINI_MODEL=gemini-2.5-flash   # необязательно
+GEMINI_MODEL=gemini-3.8-flash   # необязательно
 ```
 
 ---
@@ -135,7 +135,7 @@ git ls-files | grep -i env
    Root Directory — корень репозитория (если проект в подпапке, укажите её).
 4. **Environment Variables** → добавьте:
    - `GEMINI_API_KEY` — ваш ключ;
-   - `GEMINI_MODEL` — `gemini-2.5-flash` (необязательно).
+   - `GEMINI_MODEL` — `gemini-3.8-flash` (необязательно).
 5. **Deploy**. Через минуту сайт будет на `https://<project>.vercel.app`.
 6. Любой `git push` в `main` автоматически запускает новый деплой.
 
@@ -232,7 +232,7 @@ curl -s -X POST https://<project>.vercel.app/api/chat \
 | «На сервере не задан GEMINI_API_KEY» | Переменной нет в нужном окружении (Production) или после её добавления не сделан Redeploy |
 | «Ключ GEMINI_API_KEY отклонён Google» | Ключ удалён, скопирован с пробелом или относится к другому проекту — создайте новый в AI Studio |
 | «Превышена квота Gemini» | Исчерпан бесплатный лимит — подождите или подключите биллинг |
-| «Модель недоступна… GEMINI_MODEL» | В `GEMINI_MODEL` опечатка или модель не открыта для ключа; удалите переменную, чтобы взялось `gemini-2.5-flash` |
+| «Модель недоступна… GEMINI_MODEL» | В `GEMINI_MODEL` опечатка или модель не открыта для ключа; удалите переменную, чтобы взялось `gemini-3.8-flash` |
 | «Ошибка сервера (HTTP 500)» без деталей | Смотрите логи: Vercel → Project → Logs |
 | Пустая таблица аналитики | Открыли `index.html` через `file://` — нужен локальный сервер |
 | Музыка пишет «Нет файла» | Не добавлен `assets/audio/bg.mp3` |

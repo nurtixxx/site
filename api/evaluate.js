@@ -18,7 +18,7 @@ import path from "node:path";
  * Конфигурация модели.
  * Чтобы сменить провайдера, достаточно переписать callModel().
  * ------------------------------------------------------- */
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 const CRITERIA = [
   "problem_market",
@@ -122,8 +122,11 @@ function modelErrorMessage(error) {
   if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
     return "Превышена квота Gemini. Подождите минуту и повторите.";
   }
-  if (text.includes("404") || /NOT_FOUND|is not found/i.test(text)) {
-    return "Модель недоступна для этого ключа. Проверьте значение GEMINI_MODEL.";
+  if (text.includes("404") || /NOT_FOUND|is not found|no longer available/i.test(text)) {
+    return (
+      "Модель " + MODEL + " недоступна для этого ключа (устарела или не включена). " +
+      "Укажите актуальную модель в переменной GEMINI_MODEL."
+    );
   }
   if (text.includes("400") || /INVALID_ARGUMENT/i.test(text)) {
     return "Gemini отклонил запрос (400). Проверьте ключ и имя модели.";

@@ -13,7 +13,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const MAX_MESSAGES = 10;
@@ -98,8 +98,8 @@ function modelErrorMessage(error) {
   if (text.includes("429") || /quota|RESOURCE_EXHAUSTED|rate limit/i.test(text)) {
     return "Превышена квота Gemini. Попробуйте позже.";
   }
-  if (text.includes("404") || /NOT_FOUND|is not found/i.test(text)) {
-    return "Модель недоступна. Проверьте GEMINI_MODEL.";
+  if (text.includes("404") || /NOT_FOUND|is not found|no longer available/i.test(text)) {
+    return "Модель " + MODEL + " недоступна. Укажите актуальную в GEMINI_MODEL.";
   }
   return "AI-сервис временно недоступен. Попробуйте позже.";
 }
