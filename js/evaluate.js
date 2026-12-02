@@ -597,29 +597,53 @@
       return lines.join("\n");
     }
 
+    /** Запасной способ копирования для браузеров без Clipboard API. */
+    function legacyCopy(text) {
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.top = "-1000px";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      area.setSelectionRange(0, text.length);
+
+      var ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch (e) {
+        ok = false;
+      }
+      document.body.removeChild(area);
+      return ok;
+    }
+
     copyBtn.addEventListener("click", async function () {
       if (!state.lastResult) {
         return;
       }
+
       var text = buildResultText(state.lastResult);
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
+      var copied = false;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try {
           await navigator.clipboard.writeText(text);
-        } else {
-          var area = document.createElement("textarea");
-          area.value = text;
-          area.setAttribute("readonly", "");
-          area.style.position = "fixed";
-          area.style.opacity = "0";
-          document.body.appendChild(area);
-          area.select();
-          document.execCommand("copy");
-          document.body.removeChild(area);
+          copied = true;
+        } catch (error) {
+          copied = false;
         }
-        copyStatus.textContent = "Скопировано в буфер обмена.";
-      } catch (error) {
-        copyStatus.textContent = "Браузер не разрешил копирование. Выделите текст вручную.";
       }
+
+      // Нет прав, нет https или API недоступен — пробуем старый способ
+      if (!copied) {
+        copied = legacyCopy(text);
+      }
+
+      copyStatus.textContent = copied
+        ? "Скопировано в буфер обмена."
+        : "Браузер не разрешил копирование. Выделите текст вручную.";
     });
 
     /* ---------- «Оценить другую идею» ---------- */
