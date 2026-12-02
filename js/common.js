@@ -276,19 +276,94 @@
   function setupMediaFallbacks() {
     var images = document.querySelectorAll("img[data-fallback]");
     Array.prototype.forEach.call(images, function (img) {
+      var box = img.closest(".media-placeholder");
+
       function hide() {
         img.style.display = "none";
-        var box = img.closest(".media-placeholder");
         if (box) {
           box.classList.add("is-missing");
+          box.classList.remove("has-media");
         }
       }
+
+      function show() {
+        if (box) {
+          box.classList.add("has-media");
+          box.classList.remove("is-missing");
+        }
+      }
+
       img.addEventListener("error", hide);
+      img.addEventListener("load", function () {
+        // Пустой src тоже даёт load — проверяем реальные размеры
+        if (img.naturalWidth > 0) {
+          show();
+        } else {
+          hide();
+        }
+      });
+
       // Событие могло произойти до навешивания обработчика
-      if (img.complete && img.naturalWidth === 0) {
-        hide();
+      if (img.complete) {
+        if (img.naturalWidth > 0) {
+          show();
+        } else {
+          hide();
+        }
       }
     });
+
+    setupVideoFallback();
+  }
+
+  /**
+   * Видео с preload="none" не грузит метаданные, поэтому наличие файла
+   * проверяем лёгким HEAD-запросом: если файл есть — убираем заглушку.
+   */
+  function setupVideoFallback() {
+    var video = document.querySelector(".video-wrap video");
+    if (!video) {
+      return;
+    }
+
+    var wrap = video.closest(".video-wrap");
+    var source = video.querySelector("source");
+    var url = source ? source.getAttribute("src") : video.getAttribute("src");
+    if (!wrap || !url) {
+      return;
+    }
+
+    var caption = document.getElementById("video-caption");
+    var marked = false;
+
+    function markPresent() {
+      if (marked) {
+        return;
+      }
+      marked = true;
+      wrap.classList.add("has-media");
+      if (caption) {
+        caption.textContent =
+          "Питч проекта StartupEval: какую задачу решает сайт и как устроена оценка идеи.";
+      }
+    }
+
+    // Если браузер всё-таки загрузит метаданные — этого достаточно
+    video.addEventListener("loadedmetadata", markPresent);
+
+    try {
+      fetch(url, { method: "HEAD", cache: "no-store" })
+        .then(function (response) {
+          if (response.ok) {
+            markPresent();
+          }
+        })
+        .catch(function () {
+          /* нет сети или file:// — остаётся заглушка */
+        });
+    } catch (e) {
+      /* старый браузер без fetch — остаётся заглушка */
+    }
   }
 
   /* ---------------------------------------------------------

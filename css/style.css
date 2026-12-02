@@ -468,6 +468,12 @@ img {
   display: none;
 }
 
+/* Когда настоящий файл на месте — подпись-заглушка убирается */
+.media-placeholder.has-media .media-note,
+.video-wrap.has-media .video-note {
+  display: none;
+}
+
 /* ---------- Шаги ---------- */
 
 .step {

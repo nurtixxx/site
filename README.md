@@ -59,6 +59,34 @@ site/
 | `data/validation.json` | Реальные баллы вместо условных, комментарии вместо `TODO` |
 | `assets/…` | hero.jpg, bg.mp3, pitch.mp4, pitch-poster.jpg |
 
+### Медиа: что положить и в каком формате
+
+Файлы кладутся на свои места — **код править не нужно**, заглушки исчезнут сами
+(`js/common.js` скрывает подпись, когда файл реально загрузился).
+
+| Файл | Формат | Где используется |
+| --- | --- | --- |
+| `assets/images/hero.jpg` | JPEG, 4:3, 1600×1200, до 400 КБ | первый экран главной |
+| `assets/images/pitch-poster.jpg` | JPEG, 16:9, 1280×720 | постер видео |
+| `assets/video/pitch.mp4` | MP4, H.264+AAC, 16:9, 30–60 с, до 10–15 МБ | секция «Питч проекта» |
+| `assets/audio/bg.mp3` | MP3, 128 кбит/с, 1–3 мин, без вокала, до 3 МБ | панель музыки внизу |
+
+Подготовка изображений и видео (ImageMagick и ffmpeg):
+
+```bash
+magick исходник.png -resize 1600x1200^ -gravity center -extent 1600x1200 -quality 82 assets/images/hero.jpg
+magick исходник.png -resize 1280x720^  -gravity center -extent 1280x720  -quality 82 assets/images/pitch-poster.jpg
+ffmpeg -i исходник.mov -vf "scale=1280:-2" -c:v libx264 -pix_fmt yuv420p \
+       -crf 26 -preset slow -c:a aac -b:a 96k -movflags +faststart assets/video/pitch.mp4
+ffmpeg -i исходник.wav -c:a libmp3lame -b:a 128k -ar 44100 assets/audio/bg.mp3
+```
+
+Бесплатная музыка с легальной лицензией: Pixabay Music, Mixkit, Free Music Archive
+(берите CC0 или «free for commercial use», источник укажите в «О проекте»).
+Видео проще всего записать как скринкаст сайта с закадровым голосом (OBS Studio).
+
+Если файла нет — сайт показывает аккуратную градиентную заглушку, а не «битую» картинку.
+
 ---
 
 ## 2. Локальный запуск
