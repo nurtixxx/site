@@ -258,6 +258,22 @@
     var holder = document.createElement("div");
     holder.appendChild(audio);
     holder.appendChild(panel);
+
+    // Нет файла — не показываем нерабочую панель
+    try {
+      fetch(audio.src, { method: "HEAD", cache: "no-store" })
+        .then(function (response) {
+          if (!response.ok && response.status === 404) {
+            holder.hidden = true;
+          }
+        })
+        .catch(function () {
+          /* file:// или нет сети — оставляем панель */
+        });
+    } catch (e) {
+      /* старый браузер — оставляем панель */
+    }
+
     return holder;
   }
 
@@ -356,13 +372,25 @@
         .then(function (response) {
           if (response.ok) {
             markPresent();
+            return;
+          }
+          // Файла нет — прячем блок целиком, чтобы не показывать пустой плеер
+          if (response.status === 404) {
+            wrap.hidden = true;
+            if (caption) {
+              caption.hidden = true;
+            }
+            var section = wrap.closest("section");
+            if (section) {
+              section.hidden = true;
+            }
           }
         })
         .catch(function () {
-          /* нет сети или file:// — остаётся заглушка */
+          /* нет сети или file:// — оставляем как есть */
         });
     } catch (e) {
-      /* старый браузер без fetch — остаётся заглушка */
+      /* старый браузер без fetch — оставляем как есть */
     }
   }
 
