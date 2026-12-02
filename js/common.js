@@ -30,7 +30,7 @@
     course: "ИКТ",
     university: "Университет Нархоз",
     school: "Школа цифровых технологий",
-    program: "[ОП]",
+    program: "RUS-1",
     year: "© 2026"
   };
 
