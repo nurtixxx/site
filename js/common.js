@@ -375,8 +375,24 @@
       }
     }
 
-    // Если браузер всё-таки загрузит метаданные — этого достаточно
-    video.addEventListener("loadedmetadata", markPresent);
+    // Метаданные нужны и для проверки наличия файла, и для подгонки рамки
+    // под реальное соотношение сторон ролика (16:9, 4:3, вертикальное).
+    video.addEventListener("loadedmetadata", function () {
+      markPresent();
+
+      var ratio = video.videoWidth / video.videoHeight;
+      if (!ratio || !isFinite(ratio)) {
+        return;
+      }
+
+      if (ratio >= 1.2) {
+        // Горизонтальное видео — рамка принимает его пропорции, обрезки нет
+        wrap.style.aspectRatio = ratio.toFixed(3);
+      } else {
+        // Вертикальное или квадратное — оставляем 16:9 и вписываем целиком
+        wrap.classList.add("is-portrait");
+      }
+    });
 
     try {
       fetch(url, { method: "HEAD", cache: "no-store" })
