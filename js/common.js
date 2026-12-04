@@ -387,10 +387,12 @@
 
       if (ratio >= 1.2) {
         // Горизонтальное видео — рамка принимает его пропорции, обрезки нет
+        wrap.classList.remove("is-portrait");
         wrap.style.aspectRatio = ratio.toFixed(3);
       } else {
-        // Вертикальное или квадратное — оставляем 16:9 и вписываем целиком
+        // Вертикальное или квадратное — узкая «телефонная» рамка 9:16
         wrap.classList.add("is-portrait");
+        wrap.style.aspectRatio = "";
       }
     });
 

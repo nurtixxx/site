@@ -547,10 +547,24 @@ img {
   object-fit: cover;
 }
 
-/* Вертикальное видео не растягиваем на всю ширину: вписываем целиком
-   в рамку 16:9, тёмный градиент работает как подложка. */
+/* Вертикальное видео (AI-аватар) показываем как экран телефона:
+   узкая колонка по центру, пропорции 9:16, без обрезки кадра. */
+.video-wrap.is-portrait {
+  aspect-ratio: 9 / 16;
+  max-width: 320px;
+  margin-inline: auto;
+  border-radius: 26px;
+  box-shadow: var(--shadow);
+}
+
 .video-wrap.is-portrait video {
   object-fit: contain;
+}
+
+/* Подпись выравниваем по ширине «телефонной» рамки, а не по всей колонке */
+.video-wrap.is-portrait + .caption {
+  max-width: 320px;
+  margin-inline: auto;
 }
 
 /* Подпись-заглушка поверх пустого плеера. Удалите её, когда добавите pitch.mp4 */
