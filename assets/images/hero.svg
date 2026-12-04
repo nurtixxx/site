@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1200" viewBox="0 0 1600 1200">
+  <defs>
+    <radialGradient id="bgA" cx="0.2" cy="0.1" r="0.75">
+      <stop offset="0" stop-color="#4f46e5" stop-opacity="0.20"/>
+      <stop offset="1" stop-color="#4f46e5" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="bgB" cx="0.92" cy="0.85" r="0.65">
+      <stop offset="0" stop-color="#0891b2" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#0891b2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="0.55" stop-color="#6d5ef0"/>
+      <stop offset="1" stop-color="#7c3aed"/>
+    </linearGradient>
+    <linearGradient id="violet" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="cyan" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#0891b2"/>
+      <stop offset="1" stop-color="#22d3ee"/>
+    </linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%">
+      <feDropShadow dx="0" dy="26" stdDeviation="34" flood-color="#131722" flood-opacity="0.14"/>
+    </filter>
+    <filter id="shadowSm" x="-40%" y="-40%" width="180%" height="190%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#131722" flood-opacity="0.16"/>
+    </filter>
+  </defs>
+
+  <rect width="1600" height="1200" fill="#f5f6fb"/>
+  <rect width="1600" height="1200" fill="url(#bgA)"/>
+  <rect width="1600" height="1200" fill="url(#bgB)"/>
+
+  <!-- main panel -->
+  <rect x="360" y="210" width="880" height="780" rx="52" fill="#ffffff" filter="url(#shadow)"/>
+  <rect x="360" y="210" width="880" height="780" rx="52" fill="none" stroke="#e1e5f0" stroke-width="2"/>
+
+  <!-- small pills -->
+  <rect x="430" y="286" width="86" height="22" rx="11" fill="#4f46e5"/>
+  <rect x="532" y="286" width="64" height="22" rx="11" fill="#c7d2fe"/>
+  <rect x="612" y="286" width="48" height="22" rx="11" fill="#e0f2fe"/>
+
+  <!-- gauge -->
+  <g transform="translate(800 560)">
+    <circle r="176" fill="none" stroke="#eef1f8" stroke-width="38"/>
+    <circle r="176" fill="none" stroke="url(#arc)" stroke-width="38" stroke-linecap="round"
+            stroke-dasharray="862 1106" transform="rotate(-90)"/>
+    <circle r="112" fill="#f7f8ff"/>
+    <circle r="112" fill="none" stroke="#e8ebf5" stroke-width="2"/>
+    <!-- sparkle -->
+    <path d="M0 -54 C8 -18 18 -8 54 0 C18 8 8 18 0 54 C-8 18 -18 8 -54 0 C-18 -8 -8 -18 0 -54 Z" fill="url(#arc)"/>
+    <circle cx="62" cy="-58" r="12" fill="#22d3ee" opacity="0.9"/>
+  </g>
+
+  <!-- criteria bars -->
+  <g>
+    <rect x="470" y="812" width="660" height="20" rx="10" fill="#eef1f8"/>
+    <rect x="470" y="812" width="486" height="20" rx="10" fill="url(#arc)"/>
+
+    <rect x="470" y="856" width="660" height="20" rx="10" fill="#eef1f8"/>
+    <rect x="470" y="856" width="392" height="20" rx="10" fill="url(#cyan)"/>
+
+    <rect x="470" y="900" width="660" height="20" rx="10" fill="#eef1f8"/>
+    <rect x="470" y="900" width="540" height="20" rx="10" fill="url(#violet)"/>
+
+    <rect x="470" y="944" width="660" height="20" rx="10" fill="#eef1f8"/>
+    <rect x="470" y="944" width="316" height="20" rx="10" fill="#4f46e5" opacity="0.75"/>
+  </g>
+
+  <!-- floating card with check -->
+  <g filter="url(#shadowSm)">
+    <rect x="1160" y="286" width="330" height="188" rx="34" fill="#ffffff" stroke="#e1e5f0" stroke-width="2"/>
+    <circle cx="1236" cy="356" r="34" fill="#4f46e5"/>
+    <path d="M1219 356 L1231 369 L1255 342" fill="none" stroke="#ffffff" stroke-width="9"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <rect x="1288" y="330" width="160" height="16" rx="8" fill="#dfe4f1"/>
+    <rect x="1288" y="360" width="112" height="16" rx="8" fill="#eceff8"/>
+    <rect x="1196" y="414" width="252" height="16" rx="8" fill="#eef1f8"/>
+  </g>
+
+  <!-- floating small card -->
+  <g filter="url(#shadowSm)">
+    <rect x="238" y="676" width="196" height="150" rx="30" fill="#ffffff" stroke="#e1e5f0" stroke-width="2"/>
+    <rect x="270" y="718" width="84" height="16" rx="8" fill="#c7d2fe"/>
+    <rect x="270" y="752" width="132" height="16" rx="8" fill="#eef1f8"/>
+    <rect x="270" y="786" width="104" height="16" rx="8" fill="#eef1f8"/>
+  </g>
+
+  <!-- sparkles -->
+  <path d="M1332 812 C1339 843 1348 852 1379 859 C1348 866 1339 875 1332 906 C1325 875 1316 866 1285 859 C1316 852 1325 843 1332 812 Z" fill="#7c3aed" opacity="0.85"/>
+  <path d="M406 1004 C411 1025 417 1031 438 1036 C417 1041 411 1047 406 1068 C401 1047 395 1041 374 1036 C395 1031 401 1025 406 1004 Z" fill="#22d3ee" opacity="0.9"/>
+  <path d="M1206 1024 C1210 1040 1214 1044 1230 1048 C1214 1052 1210 1056 1206 1072 C1202 1056 1198 1052 1182 1048 C1198 1044 1202 1040 1206 1024 Z" fill="#4f46e5" opacity="0.75"/>
+
+  <!-- dots -->
+  <g fill="#c7d2fe">
+    <circle cx="1340" cy="176" r="7"/>
+    <circle cx="1378" cy="176" r="7"/>
+    <circle cx="1416" cy="176" r="7"/>
+    <circle cx="1340" cy="214" r="7"/>
+    <circle cx="1378" cy="214" r="7"/>
+    <circle cx="1416" cy="214" r="7"/>
+  </g>
+</svg>
