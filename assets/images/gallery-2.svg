@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g2-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f8fd"/>
+      <stop offset="0.55" stop-color="#eceffb"/>
+      <stop offset="1" stop-color="#e6f7fb"/>
+    </linearGradient>
+    <linearGradient id="g2-fill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4f46e5" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#0891b2" stop-opacity="0.3"/>
+    </linearGradient>
+    <radialGradient id="g2-glow">
+      <stop offset="0" stop-color="#a5b4fc" stop-opacity="0.4"/>
+      <stop offset="1" stop-color="#a5b4fc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="g2-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#g2-bg)"/>
+  <circle cx="400" cy="290" r="250" fill="url(#g2-glow)" filter="url(#g2-blur)"/>
+
+  <g transform="translate(400 290)">
+    <g fill="none" stroke="#c9d0e2" stroke-width="1.2">
+      <polygon points="0,-200 173,-100 173,100 0,200 -173,100 -173,-100"/>
+      <polygon points="0,-150 130,-75 130,75 0,150 -130,75 -130,-75"/>
+      <polygon points="0,-100 87,-50 87,50 0,100 -87,50 -87,-50"/>
+      <polygon points="0,-50 43,-25 43,25 0,50 -43,25 -43,-25"/>
+      <path d="M0 0 L0 -200 M0 0 L173 -100 M0 0 L173 100 M0 0 L0 200 M0 0 L-173 100 M0 0 L-173 -100"/>
+    </g>
+
+    <polygon points="0,-178 128,-74 150,86 0,132 -128,74 -96,-55"
+             fill="url(#g2-fill)" stroke="#4f46e5" stroke-width="2.5" stroke-linejoin="round"/>
+
+    <g fill="#ffffff" stroke="#4f46e5" stroke-width="2.5">
+      <circle cx="0" cy="-178" r="5.5"/>
+      <circle cx="128" cy="-74" r="5.5"/>
+      <circle cx="150" cy="86" r="5.5"/>
+      <circle cx="0" cy="132" r="5.5"/>
+      <circle cx="-128" cy="74" r="5.5"/>
+      <circle cx="-96" cy="-55" r="5.5"/>
+    </g>
+  </g>
+
+  <text x="400" y="560" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" fill="#5a6478" letter-spacing="3">SIX CRITERIA</text>
+</svg>

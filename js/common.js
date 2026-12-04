@@ -189,7 +189,7 @@
 
     var label = document.createElement("span");
     label.className = "audio-label";
-    label.textContent = "Пауза";
+    label.textContent = "Слушать";
 
     var volume = document.createElement("input");
     volume.type = "range";
@@ -198,8 +198,10 @@
     volume.step = "0.05";
     volume.setAttribute("aria-label", "Громкость музыки");
 
-    // Восстанавливаем громкость (по умолчанию 40 %)
-    var savedVolume = Number(storageGet(STORAGE_KEYS.volume));
+    // Восстанавливаем громкость (по умолчанию 40 %).
+    // storageGet возвращает null, а Number(null) === 0 — поэтому проверяем сырое значение.
+    var storedVolume = storageGet(STORAGE_KEYS.volume);
+    var savedVolume = storedVolume === null || storedVolume === "" ? NaN : Number(storedVolume);
     if (!Number.isFinite(savedVolume) || savedVolume < 0 || savedVolume > 1) {
       savedVolume = 0.4;
     }
@@ -218,7 +220,7 @@
         "aria-label",
         isPlaying ? "Поставить музыку на паузу" : "Включить фоновую музыку"
       );
-      label.textContent = isPlaying ? "Играет" : "Пауза";
+      label.textContent = isPlaying ? "Пауза" : "Слушать";
       storageSet(STORAGE_KEYS.playing, isPlaying ? "true" : "false");
     }
 
@@ -293,8 +295,17 @@
     var images = document.querySelectorAll("img[data-fallback]");
     Array.prototype.forEach.call(images, function (img) {
       var box = img.closest(".media-placeholder");
+      var fallbackSrc = img.getAttribute("data-fallback-src");
+      var triedFallback = false;
 
       function hide() {
+        // Есть запасная SVG-иллюстрация — пробуем её один раз
+        if (fallbackSrc && !triedFallback) {
+          triedFallback = true;
+          img.src = fallbackSrc;
+          return;
+        }
+
         img.style.display = "none";
         if (box) {
           box.classList.add("is-missing");

@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="g3-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#f7f8fd"/>
+      <stop offset="0.55" stop-color="#eceffb"/>
+      <stop offset="1" stop-color="#e6f7fb"/>
+    </linearGradient>
+    <linearGradient id="g3-a" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#0891b2"/>
+    </linearGradient>
+    <linearGradient id="g3-b" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#db2777"/>
+    </linearGradient>
+    <radialGradient id="g3-glow">
+      <stop offset="0" stop-color="#a5b4fc" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#a5b4fc" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="g3-blur" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="26"/>
+    </filter>
+    <style>
+      .g3-p { animation: g3-fade 4s ease-in-out infinite; }
+      .g3-p.d2 { animation-delay: 0.8s; }
+      .g3-p.d3 { animation-delay: 1.6s; }
+      .g3-p.d4 { animation-delay: 2.4s; }
+      @keyframes g3-fade { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+      @media (prefers-reduced-motion: reduce) { .g3-p { animation: none; } }
+    </style>
+  </defs>
+
+  <rect width="800" height="600" fill="url(#g3-bg)"/>
+  <ellipse cx="400" cy="320" rx="290" ry="200" fill="url(#g3-glow)" filter="url(#g3-blur)"/>
+
+  <g opacity="0.9">
+    <circle cx="245" cy="270" r="52" fill="url(#g3-a)" opacity="0.85"/>
+    <path d="M155 430 C155 360 200 332 245 332 C290 332 335 360 335 430 Z" fill="url(#g3-a)" opacity="0.5"/>
+
+    <circle cx="555" cy="270" r="52" fill="url(#g3-b)" opacity="0.85"/>
+    <path d="M465 430 C465 360 510 332 555 332 C600 332 645 360 645 430 Z" fill="url(#g3-b)" opacity="0.45"/>
+  </g>
+
+  <g fill="none" stroke="#4f46e5" stroke-width="2" stroke-linecap="round" opacity="0.5">
+    <path d="M300 268 C360 232 440 232 500 268"/>
+    <path d="M300 300 C370 268 430 268 500 300"/>
+  </g>
+
+  <g fill="#4f46e5">
+    <circle class="g3-p" cx="345" cy="252" r="5"/>
+    <circle class="g3-p d2" cx="390" cy="243" r="5"/>
+    <circle class="g3-p d3" cx="435" cy="243" r="5"/>
+    <circle class="g3-p d4" cx="470" cy="256" r="5"/>
+    <circle class="g3-p d2" cx="370" cy="286" r="4"/>
+    <circle class="g3-p d3" cx="420" cy="284" r="4"/>
+  </g>
+
+  <text x="400" y="530" text-anchor="middle" font-family="system-ui, sans-serif" font-size="18" fill="#5a6478" letter-spacing="3">MENTOR DIALOGUE</text>
+</svg>

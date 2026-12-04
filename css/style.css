@@ -468,6 +468,30 @@ img {
   display: none;
 }
 
+/* ---------- Галерея иллюстраций ---------- */
+
+.gallery-item {
+  margin: 0;
+}
+
+.gallery-item img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: #0b1220;
+}
+
+.gallery-item figcaption {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
 /* Когда настоящий файл на месте — подпись-заглушка убирается */
 .media-placeholder.has-media .media-note,
 .video-wrap.has-media .video-note {

@@ -26,12 +26,13 @@
           </div>
         </div>
 
-        <!-- Заглушка: положите AI-изображение в assets/images/hero.jpg -->
+        <!-- Иллюстрация: hero.jpg, если файла нет — показывается hero.svg -->
         <figure class="hero-media media-placeholder" style="margin: 0;">
           <img
             src="assets/images/hero.jpg"
             alt="Иллюстрация: искусственный интеллект анализирует бизнес-идею"
             data-fallback
+            data-fallback-src="assets/images/hero.svg"
           />
         </figure>
       </div>
@@ -76,6 +77,57 @@
             <h3>3. Улучшите проект</h3>
             <p>Рекомендации показывают, какие гипотезы проверить до запуска MVP.</p>
           </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= Иллюстрации ================= -->
+    <section class="section" style="padding-top: 0;">
+      <div class="container">
+        <h2 class="section-title">Иллюстрации</h2>
+        <p class="section-subtitle">
+          Три визуальные метафоры проекта: рост рынка, методика оценки и диалог с ментором.
+        </p>
+
+        <div class="grid grid-3 gallery">
+          <figure class="gallery-item media-placeholder">
+            <img
+              src="assets/images/gallery-1.jpg"
+              data-fallback
+              data-fallback-src="assets/images/gallery-1.svg"
+              alt="Абстрактная иллюстрация: столбцы и стрелка роста — рынок"
+              loading="lazy"
+              width="800"
+              height="600"
+            />
+            <figcaption>Рынок: спрос и динамика, которые проверяет модель.</figcaption>
+          </figure>
+
+          <figure class="gallery-item media-placeholder">
+            <img
+              src="assets/images/gallery-2.jpg"
+              data-fallback
+              data-fallback-src="assets/images/gallery-2.svg"
+              alt="Абстрактная иллюстрация: радарная диаграмма с шестью осями"
+              loading="lazy"
+              width="800"
+              height="600"
+            />
+            <figcaption>Методика: шесть критериев и их веса.</figcaption>
+          </figure>
+
+          <figure class="gallery-item media-placeholder">
+            <img
+              src="assets/images/gallery-3.jpg"
+              data-fallback
+              data-fallback-src="assets/images/gallery-3.svg"
+              alt="Абстрактная иллюстрация: две фигуры и поток данных между ними"
+              loading="lazy"
+              width="800"
+              height="600"
+            />
+            <figcaption>Ментор: диалог, который помогает задать вопросы.</figcaption>
+          </figure>
         </div>
       </div>
     </section>
