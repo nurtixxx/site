@@ -258,12 +258,20 @@ export default async function handler(req, res) {
     let modelResult = null;
     let result = null;
 
+    // Обе попытки делят один дедлайн: иначе две полные цепочки моделей
+    // могли бы выйти за maxDuration функции и превратиться в 504.
+    const deadline = Date.now() + 45000;
+
     for (let attempt = 1; attempt <= 2 && !result; attempt += 1) {
+      if (attempt > 1 && deadline - Date.now() < 2000) {
+        break;
+      }
       try {
         modelResult = await callModel(system, [{ role: "user", content: userMessage }], {
           json: true,
           temperature: attempt === 1 ? 0.3 : 0.1,
-          maxTokens: 4096
+          maxTokens: 4096,
+          deadline
         });
       } catch (modelError) {
         console.error("evaluate: model call failed", modelError.message);
